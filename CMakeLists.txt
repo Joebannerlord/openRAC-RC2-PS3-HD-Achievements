@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(rac2_hd_achievements VERSION 0.1.4 LANGUAGES CXX)
+project(rac2_hd_achievements VERSION 0.1.5 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -67,8 +67,11 @@ if(BUILD_OPENRAC_PLUGIN)
     add_executable(plugin_test tests/plugin_test.cpp)
     target_link_libraries(plugin_test PRIVATE achievements_core ${CMAKE_DL_LIBS})
     target_include_directories(plugin_test PRIVATE "${OPENRAC_SDK}/include")
-    add_test(NAME stable_plugin COMMAND plugin_test
-      "$<TARGET_FILE:rac2_hd_achievements>"
-      "${package_dir}/ui/audiowide-latin-400-normal.woff2")
+    foreach(version IN ITEMS ntsc pal ntsc2)
+      add_test(NAME stable_plugin_${version} COMMAND plugin_test
+        "$<TARGET_FILE:rac2_hd_achievements>"
+        "${package_dir}/ui/audiowide-latin-400-normal.woff2"
+        "${version}")
+    endforeach()
   endif()
 endif()

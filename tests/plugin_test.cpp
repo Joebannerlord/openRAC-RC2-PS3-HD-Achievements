@@ -18,6 +18,21 @@ using fixtures::check;
 using fixtures::Save;
 
 namespace {
+struct DiscFixture {
+    const char* version;
+    openrac_gaddr card_slot;
+    openrac_gaddr card_state;
+    openrac_gaddr bolt_wallet;
+    openrac_gaddr bolt_scores;
+    openrac_gaddr yeedil_queue;
+};
+
+constexpr DiscFixture discs[] = {
+    {"ntsc",  0x1393f8, 0x13953c, 0x1a79f8, 0x18d208, 0x1c01c0},
+    {"pal",   0x139478, 0x1395bc, 0x1a7a80, 0x18d288, 0x1c0200},
+    {"ntsc2", 0x1393f8, 0x13953c, 0x1a7a00, 0x18d208, 0x1c0140},
+};
+
 struct {
     openrac_frame_fn frame{};
     void* frame_user{};
@@ -25,6 +40,7 @@ struct {
     void* overlay_user{};
     openrac_play_status status{};
     openrac_input input{};
+    DiscFixture disc{};
     std::vector<std::uint8_t> memory = std::vector<std::uint8_t>(32 << 20);
     std::array<std::optional<Save>, 4> slots;
     Save live;
@@ -46,16 +62,16 @@ void frame(int phase, int level, unsigned loads, unsigned repeat = 1) {
     host.status.level = level;
     host.status.loads = loads;
     if (const auto live = achievements::decode_save(host.live.data(), host.live.size())) {
-        fixtures::word(host.memory.data() + 0x1a79f8, live->wallet);
-        fixtures::word(host.memory.data() + 0x18d208, static_cast<std::uint32_t>(live->scored_bolts));
+        fixtures::word(host.memory.data() + host.disc.bolt_wallet, live->wallet);
+        fixtures::word(host.memory.data() + host.disc.bolt_scores, static_cast<std::uint32_t>(live->scored_bolts));
     }
     while (repeat--) host.frame(host.frame_user);
 }
 
 void card(unsigned state, unsigned slot) {
-    fixtures::word(host.memory.data() + 0x13953c, state);
+    fixtures::word(host.memory.data() + host.disc.card_state, state);
     const auto value = static_cast<std::int16_t>(slot);
-    std::memcpy(host.memory.data() + 0x1393f8, &value, sizeof(value));
+    std::memcpy(host.memory.data() + host.disc.card_slot, &value, sizeof(value));
 }
 
 void draw() {
@@ -75,10 +91,10 @@ openrac_api api() {
     value.api_major = 1;
     value.api_minor = 20;
     value.game = "rac2";
-    value.version = "ntsc";
+    value.version = host.disc.version;
     value.memory = host.memory.data();
     value.relocate_level_data = [](int level, openrac_gaddr address) -> openrac_gaddr {
-        return level == 20 && address == 0x1c01c0 ? 0x201000 : 0;
+        return level == 20 && address == host.disc.yeedil_queue ? 0x201000 : 0;
     };
     value.fail = [](openrac_mod*, const char* reason) { std::cerr << reason << '\n'; };
     value.log = [](openrac_mod*, int, const char*) {};
@@ -125,7 +141,11 @@ openrac_api api() {
 } // namespace
 
 int main(int argc, char** argv) try {
-    check(argc == 3, "pass the packaged library and Audiowide font");
+    check(argc == 4, "pass the packaged library, Audiowide font and disc ID");
+    for (const auto& disc : discs) {
+        if (std::string_view(argv[3]) == disc.version) host.disc = disc;
+    }
+    check(host.disc.version != nullptr, "unknown disc fixture");
 #ifdef _WIN32
     const auto dll = LoadLibraryW(fs::absolute(argv[1]).c_str());
     check(dll != nullptr, "load packaged x64 DLL");
@@ -144,7 +164,8 @@ int main(int argc, char** argv) try {
     info.size = sizeof info;
     query(&info);
     check(info.api_major == 1 && info.api_minor == 14
-          && std::string_view(info.id) == "rac2-hd-achievements", "packaged ABI or ID");
+          && std::string_view(info.id) == "rac2-hd-achievements"
+          && std::string_view(info.version) == "0.1.5", "packaged ABI, ID or version");
 
 #ifdef _WIN32
     const auto pid = GetCurrentProcessId();
@@ -164,9 +185,9 @@ int main(int argc, char** argv) try {
     auto value = api();
     alignas(void*) std::array<std::uint8_t, 64> handle{};
     auto* mod = reinterpret_cast<openrac_mod*>(handle.data());
-    value.version = "ntsc2";
+    value.version = "ntsc-j";
     check(load(&value, mod) != 0, "accepted the wrong disc");
-    value.version = "ntsc";
+    value.version = host.disc.version;
     check(load(&value, mod) == 0, "stable API mock rejected");
     check(host.frame && host.overlay, "callbacks missing");
 
@@ -316,7 +337,9 @@ int main(int argc, char** argv) try {
 #else
     dlclose(dll);
 #endif
-    std::cout << "Stable API fixture passed clean and existing starts, preview, chime, save, reload, slot switch, and Challenge Mode.\n";
+    std::cout << host.disc.version
+              << ": passed clean and existing starts, preview, chime, save, reload, slot switch, "
+                 "Challenge Mode and the final boss.\n";
     return 0;
 } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';

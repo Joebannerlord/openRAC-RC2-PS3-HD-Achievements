@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cstring>
 #include <filesystem>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
@@ -19,15 +20,27 @@ using namespace achievements;
 using Save = std::array<std::uint8_t, save_size>;
 
 constexpr std::string_view mod_id = "rac2-hd-achievements";
-constexpr openrac_gaddr card_records = 0x1393e0;
-constexpr openrac_gaddr card_state = 0x13953c;
-constexpr openrac_gaddr operation_card = 0x13952c;
-constexpr openrac_gaddr card_error = 0x13954c;
-constexpr openrac_gaddr bolt_wallet = 0x1a79f8;
-constexpr openrac_gaddr level_bolt_scores = 0x18d208;
+struct VersionAddresses {
+    std::string_view version;
+    openrac_gaddr card;
+    openrac_gaddr bolt_wallet;
+    openrac_gaddr level_bolt_scores;
+    openrac_gaddr yeedil_request_queue;
+};
+
+// OpenRAC 1.1.0's release tables give the resident symbols and Yeedil
+// overlay addresses. The memory-card state machine has the same field offsets.
+constexpr VersionAddresses versions[] = {
+    {"ntsc",  0x1393e0, 0x1a79f8, 0x18d208, 0x1c01c0},
+    {"pal",   0x139460, 0x1a7a80, 0x18d288, 0x1c0200},
+    {"ntsc2", 0x1393e0, 0x1a7a00, 0x18d208, 0x1c0140},
+};
+constexpr openrac_gaddr card_slot_offset = 0x18;
+constexpr openrac_gaddr operation_card_offset = 0x14c;
+constexpr openrac_gaddr card_state_offset = 0x15c;
+constexpr openrac_gaddr card_error_offset = 0x16c;
 constexpr unsigned level_bolt_score_count = 28;
 constexpr int yeedil = 20;
-constexpr openrac_gaddr yeedil_request_queue = 0x1c01c0;
 constexpr std::uint32_t protopet_defeat_request = 0xa1;
 
 struct BoltSample {
@@ -53,7 +66,8 @@ std::filesystem::path icons(const openrac::Mod& mod) {
 
 class Adapter {
 public:
-    explicit Adapter(openrac::Mod& mod) : mod_(mod), api_(mod.api()), toast_(icons(mod)) {
+    Adapter(openrac::Mod& mod, const VersionAddresses& addresses)
+        : mod_(mod), api_(mod.api()), addresses_(addresses), toast_(icons(mod)) {
         const auto dir = mod_.data_dir();
         if (dir.empty()) throw openrac::Error("RAC2 achievement data folder unavailable");
         path_ = std::filesystem::u8path(dir) / "profile.txt";
@@ -114,25 +128,25 @@ private:
             && api_.save_read(slot, save.data(), save.size()) == save.size();
     }
 
-    int native_slot(openrac_gaddr port_address) const {
+    int native_slot() const {
         // Stable's port-zero card is the only one represented by save_read.
-        if (read<std::int32_t>(port_address) != 0) return -1;
-        const int slot = read<std::int16_t>(card_records + 0x18);
+        if (read<std::int32_t>(addresses_.card + operation_card_offset) != 0) return -1;
+        const int slot = read<std::int16_t>(addresses_.card + card_slot_offset);
         return slot >= 0 && slot < 4 ? slot : -1;
     }
 
     void inspect_card(int state, bool in_game) {
         if (state == 13 || state == 14) {
             saw_load_ = true;
-            const int slot = native_slot(operation_card);
+            const int slot = native_slot();
             if (slot >= 0) load_slot_ = slot;
-        } else if (saw_load_ && read<std::int32_t>(card_error) != 0) {
+        } else if (saw_load_ && read<std::int32_t>(addresses_.card + card_error_offset) != 0) {
             saw_load_ = false;
             load_slot_ = -1;
         }
         const bool writing = state == 15 || state == 16 || state == 19 || state == 20;
         if (writing && !writing_ && in_game && !campaign_.empty()) {
-            write_slot_ = native_slot(operation_card);
+            write_slot_ = native_slot();
             Save old;
             old_checkpoint_ = read_slot(write_slot_, old) ? checkpoint(write_slot_, old) : "";
             write_snapshot_ = capture();
@@ -141,7 +155,7 @@ private:
         }
         if (!writing && writing_ && write_slot_ >= 0) {
             Save save;
-            if (read<std::int32_t>(card_error) == 0 && read_slot(write_slot_, save)) {
+            if (read<std::int32_t>(addresses_.card + card_error_offset) == 0 && read_slot(write_slot_, save)) {
                 const auto key = checkpoint(write_slot_, save);
                 const auto saved = decode_save(save.data(), save.size());
                 if (key != old_checkpoint_ && saved && write_snapshot_
@@ -210,13 +224,13 @@ private:
             return;
         }
 
-        BoltSample current{read<std::uint32_t>(bolt_wallet), 0};
+        BoltSample current{read<std::uint32_t>(addresses_.bolt_wallet), 0};
         if (current.wallet > 0x7fffffff) {
             previous_bolts_.reset();
             return;
         }
         for (unsigned level = 0; level < level_bolt_score_count; ++level) {
-            const auto scored = read<std::uint32_t>(level_bolt_scores + 4 * level);
+            const auto scored = read<std::uint32_t>(addresses_.level_bolt_scores + 4 * level);
             if (scored <= 0x7fffffff) current.scored += scored;
         }
         if (previous_bolts_ && loads == sampled_loads_) {
@@ -240,7 +254,7 @@ private:
 
     void check_protopet_defeat() {
         if (protopet_ending_observed_) return;
-        const auto queue = api_.relocate_level_data(yeedil, yeedil_request_queue);
+        const auto queue = api_.relocate_level_data(yeedil, addresses_.yeedil_request_queue);
         if (!queue) return;
         // The queue initializes all five entries and keeps a request ID in its slot when popped.
         // Only the boss's defeat branch submits 0xA1 to this Yeedil queue.
@@ -287,7 +301,7 @@ private:
         if (api_.play_status(&status) != OPENRAC_HOOK_OK) return;
         const bool playable = status.phase == OPENRAC_PLAY_PLAYING || status.phase == OPENRAC_PLAY_MENU
             || status.phase == OPENRAC_PLAY_SCENE;
-        const auto state = read<std::int32_t>(card_state);
+        const auto state = read<std::int32_t>(addresses_.card + card_state_offset);
         const bool reading = state == 13 || state == 14;
         sample_bolts(playable && !reading && !saw_load_, status.loads);
         inspect_card(state, playable);
@@ -331,6 +345,7 @@ private:
 
     openrac::Mod& mod_;
     const openrac_api& api_;
+    const VersionAddresses& addresses_;
     runtime::TrophyToast toast_;
     Profile profile_;
     Save buffer_{};
@@ -367,20 +382,22 @@ std::unique_ptr<Adapter> adapter;
 
 void load(openrac::Mod& mod) {
     const auto& api = mod.api();
-    if (mod.game() != "rac2" || mod.version() != "ntsc") {
-        throw openrac::Error("RAC2 HD Achievements requires Going Commando USA v1.01");
+    const auto addresses = std::find_if(std::begin(versions), std::end(versions),
+        [&mod](const VersionAddresses& entry) { return entry.version == mod.version(); });
+    if (mod.game() != "rac2" || addresses == std::end(versions)) {
+        throw openrac::Error("RAC2 HD Achievements requires Going Commando USA v1.01, PAL, or USA v2.00");
     }
     if (!mod.has_api_11() || !mod.has_play() || !api.memory || !api.save_capture
         || !api.save_read || !api.save_slot || !api.on_frame || !api.play_status || !api.data_dir
         || !api.relocate_level_data) {
         throw openrac::Error("RAC2 HD Achievements requires the OpenRAC play and save interfaces");
     }
-    adapter = std::make_unique<Adapter>(mod);
+    adapter = std::make_unique<Adapter>(mod, *addresses);
     adapter->start();
 }
 } // namespace
 
-OPENRAC_MOD_CPP("rac2-hd-achievements", "0.1.4", load)
+OPENRAC_MOD_CPP("rac2-hd-achievements", "0.1.5", load)
 
 extern "C" OPENRAC_MOD_EXPORT void openrac_mod_unload() {
     if (adapter) adapter->flush();
