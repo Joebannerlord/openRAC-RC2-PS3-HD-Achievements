@@ -1,3 +1,4 @@
+#include "achievement_menu.hpp"
 #include "launcher_summary.hpp"
 #include "trophy_toast.hpp"
 #include "../core/atomic_file.hpp"
@@ -77,6 +78,7 @@ public:
     }
 
     void start() {
+        menu_.start(profile_, summary_path_);
         if (mod_.has_overlay() && api_.on_overlay) {
             toast_enabled_ = mod_.on_overlay([](void* user, const openrac_overlay* overlay) {
                 auto& self = *static_cast<Adapter*>(user);
@@ -273,6 +275,7 @@ private:
     void observe(const Snapshot& snapshot, bool museum, bool imported) {
         if (!campaign_.empty()) record_bolts(snapshot.bolt_floor());
         const auto unlocked = evaluate(profile_, campaign_, snapshot, museum);
+        menu_.observe(profile_, snapshot, campaign_);
         displayed_ = snapshot;
         profile_dirty_ |= !unlocked.empty();
         summary_dirty_ = true;
@@ -348,6 +351,7 @@ private:
     const VersionAddresses& addresses_;
     runtime::TrophyToast toast_;
     Profile profile_;
+    AchievementMenu menu_{mod_, mod_id.data()};
     Save buffer_{};
     std::filesystem::path path_;
     std::filesystem::path summary_path_;
@@ -397,7 +401,7 @@ void load(openrac::Mod& mod) {
 }
 } // namespace
 
-OPENRAC_MOD_CPP("rac2-hd-achievements", "0.1.5", load)
+OPENRAC_MOD_CPP("rac2-hd-achievements", "0.1.6", load)
 
 extern "C" OPENRAC_MOD_EXPORT void openrac_mod_unload() {
     if (adapter) adapter->flush();

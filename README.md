@@ -4,6 +4,8 @@ Track all 35 Going Commando HD trophies in OpenRAC. Load an existing save to cre
 
 Supports **OpenRAC 1.1.0 on Windows and Linux x86-64** with **Going Commando USA v1.01**, **USA v2.00 Greatest Hits** (both `SCUS-97268`), and **Locked and Loaded PAL** (`SCES-51607`). The plugin uses OpenRAC mod API 1.14.
 
+In OpenRAC 1.2, open the in-game overlay and select the Achievements tab to view the collection during play. Older supported versions retain tracking, popups, and the launcher collection.
+
 ## Install
 
 1. Select **Going Commando** in OpenRAC Launcher.

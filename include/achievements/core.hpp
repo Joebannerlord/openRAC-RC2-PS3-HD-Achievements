@@ -12,7 +12,7 @@
 
 namespace achievements {
 enum class Grade { bronze, silver, gold, platinum };
-struct Trophy { const char* id; const char* name; const char* description; Grade grade; };
+struct Trophy { const char* id; const char* name; const char* description; Grade grade; bool hidden = false; };
 struct Snapshot {
     std::bitset<30> skills;
     std::bitset<56> owned;

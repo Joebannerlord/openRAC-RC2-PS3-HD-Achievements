@@ -165,7 +165,7 @@ int main(int argc, char** argv) try {
     query(&info);
     check(info.api_major == 1 && info.api_minor == 14
           && std::string_view(info.id) == "rac2-hd-achievements"
-          && std::string_view(info.version) == "0.1.5", "packaged ABI, ID or version");
+          && std::string_view(info.version) == "0.1.6", "packaged ABI, ID or version");
 
 #ifdef _WIN32
     const auto pid = GetCurrentProcessId();

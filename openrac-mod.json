@@ -3,7 +3,7 @@
   "id": "rac2-hd-achievements",
   "name": "RAC2 HD Achievements",
   "author": "Joebannerlord",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Track Going Commando HD trophies locally and open your collection in the OpenRAC launcher.",
   "games": {
     "rac2": [
