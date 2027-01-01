@@ -21,9 +21,9 @@ You can also download the ZIP for your platform and import it through **Mods →
 
 ## Trophy collection
 
-Open **Mods → RAC2 HD Achievements → Open** for trophy requirements, earned status, and progress. After loading a save, use **Refresh** if the page is already open. Earned cards have animated tier-colored borders that respect your reduced-motion preference. The release uses built-in tier medals.
+Open **Mods → RAC2 HD Achievements → Open** for trophy requirements, earned status, and progress. After loading a save, use **Refresh** if the page is already open. Earned cards have animated tier-colored borders that respect your reduced-motion preference. The collection and Windows popups include the individual trophy artwork; see [artwork provenance](ui/ARTWORK.md).
 
-Press **Insert** during play to preview **More Vandalism?** without advancing trophy progress. The preview key and chime are configurable in the mod settings.
+Press **Insert** during play to preview bronze, silver, gold and platinum popups without changing progress. The preview key and chime are configurable in the mod settings.
 
 Bolt trophies count cumulative earnings per campaign, including Challenge Mode. The mod credits historical earnings that the saved wallet, counted pickups, and certain stock purchases can prove. Spending that left no record cannot be recovered. A direct payout can be missed if spending masks it in the same tick.
 

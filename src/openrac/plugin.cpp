@@ -68,7 +68,7 @@ std::filesystem::path icons(const openrac::Mod& mod) {
 class Adapter {
 public:
     Adapter(openrac::Mod& mod, const VersionAddresses& addresses)
-        : mod_(mod), api_(mod.api()), addresses_(addresses), toast_(icons(mod)) {
+        : mod_(mod), api_(mod.api()), addresses_(addresses), toast_(icons(mod), &api_, mod.handle()) {
         const auto dir = mod_.data_dir();
         if (dir.empty()) throw openrac::Error("RAC2 achievement data folder unavailable");
         path_ = std::filesystem::u8path(dir) / "profile.txt";
@@ -288,14 +288,12 @@ private:
     }
 
     void preview() {
-        if (!toast_enabled_ || preview_ == OPENRAC_BIND_NONE || !mod_.has_input() || !api_.input) return;
+        if (!toast_enabled_ || preview_ == OPENRAC_BIND_NONE || !mod_.has_input() || !api_.input || !api_.input()) return;
         const auto input = mod_.input();
-        if (!input.focused() || input.overlay() || !input.pressed(preview_)) return;
-        const auto& trophies = catalog();
-        const auto demo = std::find_if(trophies.begin(), trophies.end(), [](const Trophy& trophy) {
-            return std::string_view(trophy.id) == "more-vandalism";
-        });
-        if (demo != trophies.end()) toast_.enqueue(static_cast<std::size_t>(demo - trophies.begin()), true);
+        if (!input.focused() || input.overlay()) return;
+        const bool down = input.held(preview_) || input.pressed(preview_);
+        if (down && !preview_down_ && input.pressed(preview_)) toast_.enqueue_preview_sequence();
+        preview_down_ = down;
     }
 
     void frame() {
@@ -374,6 +372,7 @@ private:
     int chime_ = -1;
     int last_phase_ = OPENRAC_PLAY_NONE;
     int preview_ = OPENRAC_BIND_NONE;
+    bool preview_down_ = false;
     bool writing_ = false;
     bool saw_load_ = false;
     bool toast_enabled_ = false;
@@ -401,7 +400,7 @@ void load(openrac::Mod& mod) {
 }
 } // namespace
 
-OPENRAC_MOD_CPP("rac2-hd-achievements", "0.1.6", load)
+OPENRAC_MOD_CPP("rac2-hd-achievements", "0.1.8", load)
 
 extern "C" OPENRAC_MOD_EXPORT void openrac_mod_unload() {
     if (adapter) adapter->flush();

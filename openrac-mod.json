@@ -3,7 +3,7 @@
   "id": "rac2-hd-achievements",
   "name": "RAC2 HD Achievements",
   "author": "Joebannerlord",
-  "version": "0.1.6",
+  "version": "0.1.8",
   "description": "Track Going Commando HD trophies locally and open your collection in the OpenRAC launcher.",
   "games": {
     "rac2": [
@@ -24,7 +24,7 @@
       "key": "preview_toast",
       "type": "keybind",
       "name": "Preview trophy popup",
-      "description": "Show a sample trophy popup during gameplay without changing progress.",
+      "description": "Preview all four trophy tiers during gameplay without changing progress.",
       "default": "Insert",
       "binds": 1
     },
