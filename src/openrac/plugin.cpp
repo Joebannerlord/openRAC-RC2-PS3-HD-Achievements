@@ -400,7 +400,7 @@ void load(openrac::Mod& mod) {
 }
 } // namespace
 
-OPENRAC_MOD_CPP("rac2-hd-achievements", "0.1.8", load)
+OPENRAC_MOD_CPP("rac2-hd-achievements", "0.1.9", load)
 
 extern "C" OPENRAC_MOD_EXPORT void openrac_mod_unload() {
     if (adapter) adapter->flush();
